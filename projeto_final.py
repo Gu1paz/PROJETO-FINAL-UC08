@@ -37,6 +37,9 @@ class TelaDashboard(TelaBase):
 class TelaJogos(TelaBase):
     titulo = "Jogos"
 
+    def __init__(self, master):
+        super()
+
 
 class TelaVendas(TelaBase):
     titulo = "Vendas"
