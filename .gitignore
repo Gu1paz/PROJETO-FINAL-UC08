@@ -1,0 +1,34 @@
+# Ambientes virtuais
+venv/
+.venv/
+env/
+.venv_win/
+
+# Bytecode e cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build / empacotamento
+build/
+dist/
+*.egg-info/
+*.whl
+
+# Segredos e variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Ferramentas de teste e cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs e arquivos locais do sistema
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
