@@ -12,9 +12,10 @@ O arquivo tem 4 partes, de baixo nível para alto nível:
 """
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 
-# O banco é criado na pasta de onde você roda o programa.
-DB_PATH = "loja_jogos.db"
+# O banco fica na mesma pasta deste arquivo, não importa de onde o programa seja executado.
+DB_PATH = Path(__file__).resolve().parent / "loja_jogos.db"
 
 PLATAFORMAS = ["PC", "PlayStation", "Xbox", "Switch"]
 
@@ -25,6 +26,14 @@ def conectar():
     conn.row_factory = sqlite3.Row  # permite ler a coluna pelo nome: linha["titulo"]
     conn.execute("PRAGMA foreign_keys = ON")  # sem isso o SQLite ignora a chave estrangeira
     return conn
+
+
+def erro_de_banco(erro):
+    """Transforma um erro do SQLite em ValueError, para a mensagem aparecer na janela."""
+    return ValueError(
+        f"Não foi possível usar o banco ({erro}). "
+        "Feche outros programas que usem o arquivo e tente de novo."
+    )
 
 
 def executar(sql, parametros=()):
@@ -38,6 +47,8 @@ def executar(sql, parametros=()):
         cursor = conn.execute(sql, parametros)
         conn.commit()  # commit = confirma a mudança no arquivo
         return cursor  # cursor.lastrowid = id criado; cursor.rowcount = linhas alteradas
+    except sqlite3.OperationalError as erro:  # por exemplo: banco travado por outro programa
+        raise erro_de_banco(erro)
     finally:
         conn.close()  # o finally roda sempre, mesmo se der erro
 
@@ -47,6 +58,8 @@ def consultar(sql, parametros=()):
     conn = conectar()
     try:
         return conn.execute(sql, parametros).fetchall()
+    except sqlite3.OperationalError as erro:
+        raise erro_de_banco(erro)
     finally:
         conn.close()
 
@@ -99,6 +112,8 @@ def validar_jogo(titulo, plataforma, preco, quantidade, estoque_minimo):
         raise ValueError("Quantidade e estoque mínimo devem ser números inteiros.")
     if quantidade < 0 or estoque_minimo < 0:
         raise ValueError("Quantidade e estoque mínimo não podem ser negativos.")
+    if quantidade > 1000000 or estoque_minimo > 1000000:
+        raise ValueError("Quantidade e estoque mínimo devem ser no máximo 1000000.")
     return titulo, preco, quantidade, estoque_minimo
 
 
@@ -187,6 +202,8 @@ def registrar_venda(jogo_id, quantidade):
             "UPDATE jogos SET quantidade = quantidade - ? WHERE id = ?", (quantidade, jogo_id)
         )
         conn.commit()
+    except sqlite3.OperationalError as erro:
+        raise erro_de_banco(erro)
     finally:
         conn.close()
 
