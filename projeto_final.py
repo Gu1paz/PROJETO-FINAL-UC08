@@ -56,6 +56,7 @@ class TelaJogos(TelaBase):
 
     def __init__(self, master):
         super().__init__(master)
+        self.id_selecionado = None  # id do jogo escolhido na tabela (None = nenhum)
 
         form = ctk.CTkFrame(self)
         form.pack(fill="x", padx=24, pady=8)
@@ -85,7 +86,17 @@ class TelaJogos(TelaBase):
         self.entry_minimo.grid(row=5, column=1, padx=8, pady=4)
         self.entry_minimo.insert(0, "0")
 
-        ctk.CTkButton(self, text="Cadastrar", command=self.cadastrar).pack(anchor="w", padx=24, pady=8)
+        # Quatro botões lado a lado, dentro de uma caixa só deles
+        botoes = ctk.CTkFrame(self, fg_color="transparent")
+        botoes.pack(anchor="w", padx=24, pady=8)
+        ctk.CTkButton(botoes, text="Cadastrar", command=self.cadastrar).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(botoes, text="Editar", command=self.editar).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(
+            botoes, text="Excluir", command=self.excluir, fg_color="#a83232", hover_color="#7d2424"
+        ).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(
+            botoes, text="Limpar", command=self.limpar, fg_color="gray40", hover_color="gray30"
+        ).pack(side="left")
 
         # Tabela com os jogos cadastrados
         estilo_tabela()
@@ -102,10 +113,11 @@ class TelaJogos(TelaBase):
 
         self.tabela = ttk.Treeview(self, columns=colunas, show="headings")
         for coluna in colunas:
-            self.tabela.heading(coluna, text=cabecalhos[coluna])
+            self.tabela.heading(coluna, text=cabecalhos[coluna], anchor="w")
             self.tabela.column(coluna, width=larguras[coluna], anchor="w")
         self.tabela.tag_configure("baixo", foreground="#ff6b6b")  # estoque baixo fica vermelho
         self.tabela.pack(fill="both", expand=True, padx=24, pady=(8, 24))
+        self.tabela.bind("<<TreeviewSelect>>", self.ao_selecionar)
 
     def ao_mostrar(self):
         self.carregar()
@@ -119,7 +131,7 @@ class TelaJogos(TelaBase):
             self.tabela.insert(
                 "",
                 "end",
-                iid=str(jogo["id"]),  # guarda o id do banco; vai servir para editar e excluir
+                iid=str(jogo["id"]),  # guarda o id do banco; é com ele que editamos e excluímos
                 values=(
                     jogo["titulo"],
                     jogo["plataforma"],
@@ -130,6 +142,24 @@ class TelaJogos(TelaBase):
                 ),
                 tags=tags,
             )
+
+    def ao_selecionar(self, evento):
+        """Clicou numa linha da tabela: coloca os dados dela no formulário."""
+        escolhidos = self.tabela.selection()
+        if len(escolhidos) == 0:
+            return
+        jogo = db.buscar_jogo(int(escolhidos[0]))
+        if jogo is None:
+            return
+        self.limpar_campos()
+        self.id_selecionado = jogo["id"]
+        self.entry_titulo.insert(0, jogo["titulo"])
+        self.combo_plataforma.set(jogo["plataforma"])
+        self.entry_genero.insert(0, jogo["genero"] or "")
+        self.entry_preco.insert(0, f"{jogo['preco']:.2f}")
+        self.entry_quantidade.insert(0, str(jogo["quantidade"]))
+        self.entry_minimo.delete(0, "end")
+        self.entry_minimo.insert(0, str(jogo["estoque_minimo"]))
 
     def cadastrar(self):
         try:
@@ -151,7 +181,50 @@ class TelaJogos(TelaBase):
         self.limpar()
         self.carregar()
 
-    def limpar(self):
+    def editar(self):
+        if self.id_selecionado is None:
+            messagebox.showwarning("Atenção", "Clique em um jogo da tabela para editar.")
+            return
+        try:
+            db.atualizar_jogo(
+                self.id_selecionado,
+                self.entry_titulo.get(),
+                self.combo_plataforma.get(),
+                self.entry_genero.get(),
+                self.entry_preco.get(),
+                self.entry_quantidade.get(),
+                self.entry_minimo.get(),
+            )
+        except ValueError as erro:
+            messagebox.showerror("Erro de validação", str(erro))
+            return
+        except Exception as erro:
+            messagebox.showerror("Erro inesperado", str(erro))
+            return
+        messagebox.showinfo("Sucesso", "Jogo atualizado com sucesso!")
+        self.limpar()
+        self.carregar()
+
+    def excluir(self):
+        if self.id_selecionado is None:
+            messagebox.showwarning("Atenção", "Clique em um jogo da tabela para excluir.")
+            return
+        jogo = db.buscar_jogo(self.id_selecionado)
+        nome = jogo["titulo"] if jogo else "este jogo"
+        if not messagebox.askyesno("Confirmar exclusão", f"Excluir {nome}?"):
+            return
+        try:
+            db.excluir_jogo(self.id_selecionado)
+        except ValueError as erro:
+            messagebox.showerror("Não foi possível excluir", str(erro))
+            return
+        except Exception as erro:
+            messagebox.showerror("Erro inesperado", str(erro))
+            return
+        self.limpar()
+        self.carregar()
+
+    def limpar_campos(self):
         self.entry_titulo.delete(0, "end")
         self.combo_plataforma.set("")
         self.entry_genero.delete(0, "end")
@@ -160,6 +233,12 @@ class TelaJogos(TelaBase):
         self.entry_minimo.delete(0, "end")
         self.entry_minimo.insert(0, "0")
 
+    def limpar(self):
+        """Botão Limpar: esvazia o formulário e tira a seleção da tabela."""
+        self.limpar_campos()
+        self.id_selecionado = None
+        for item in self.tabela.selection():
+            self.tabela.selection_remove(item)
 
 class TelaVendas(TelaBase):
     titulo = "Vendas"
